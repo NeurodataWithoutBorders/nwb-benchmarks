@@ -6,7 +6,7 @@ fsspec, remfile, ros3, lindi
 import tempfile
 import time
 import warnings
-from typing import Any, Callable, Tuple, Union
+from typing import Any, Callable, Optional, Tuple, Union
 
 import fsspec
 import h5py
@@ -45,12 +45,13 @@ def read_hdf5_h5py_fsspec_https_no_cache(
 
 def read_hdf5_h5py_fsspec_https_with_cache(
     https_url: str,
+    tmpdir: Optional[tempfile.TemporaryDirectory] = None,
 ) -> Tuple[h5py.File, HTTPFile, tempfile.TemporaryDirectory]:
     """Load the raw HDF5 file using fsspec with an HTTPS filesystem without a cache; does not load into pynwb."""
     reset_lock()
     fsspec.get_filesystem_class("https").clear_instance_cache()
     filesystem = fsspec.filesystem("https")
-    tmpdir = get_temporary_directory()
+    tmpdir = tmpdir or get_temporary_directory()
     filesystem = CachingFileSystem(
         fs=filesystem,
         cache_storage=tmpdir.name,  # Local folder for the cache
@@ -76,12 +77,13 @@ def read_hdf5_h5py_fsspec_s3_no_cache(
 
 def read_hdf5_h5py_fsspec_s3_with_cache(
     https_url: str,
+    tmpdir: Optional[tempfile.TemporaryDirectory] = None,
 ) -> Tuple[h5py.File, S3File, tempfile.TemporaryDirectory]:
     """Load the raw HDF5 file using fsspec with an S3 filesystem without a cache; does not load into pynwb."""
     reset_lock()
     fsspec.get_filesystem_class("s3").clear_instance_cache()
     filesystem = fsspec.filesystem("s3", anon=True)
-    tmpdir = get_temporary_directory()
+    tmpdir = tmpdir or get_temporary_directory()
     filesystem = CachingFileSystem(
         fs=filesystem,
         cache_storage=tmpdir.name,  # Local folder for the cache
@@ -105,9 +107,10 @@ def read_hdf5_pynwb_fsspec_https_no_cache(
 
 def read_hdf5_pynwb_fsspec_https_with_cache(
     https_url: str,
+    tmpdir: Optional[tempfile.TemporaryDirectory] = None,
 ) -> Tuple[pynwb.NWBFile, pynwb.NWBHDF5IO, h5py.File, HTTPFile, tempfile.TemporaryDirectory]:
     """Read an HDF5 NWB file using fsspec with an HTTPS filesystem with a cache."""
-    file, byte_stream, tmpdir = read_hdf5_h5py_fsspec_https_with_cache(https_url=https_url)
+    file, byte_stream, tmpdir = read_hdf5_h5py_fsspec_https_with_cache(https_url=https_url, tmpdir=tmpdir)
     io = pynwb.NWBHDF5IO(file=file)
     nwbfile = io.read()
     return (nwbfile, io, file, byte_stream, tmpdir)
@@ -125,9 +128,10 @@ def read_hdf5_pynwb_fsspec_s3_no_cache(
 
 def read_hdf5_pynwb_fsspec_s3_with_cache(
     https_url: str,
+    tmpdir: Optional[tempfile.TemporaryDirectory] = None,
 ) -> Tuple[pynwb.NWBFile, pynwb.NWBHDF5IO, h5py.File, S3File, tempfile.TemporaryDirectory]:
     """Read an HDF5 NWB file using fsspec with an S3 filesystem with a cache."""
-    file, byte_stream, tmpdir = read_hdf5_h5py_fsspec_s3_with_cache(https_url=https_url)
+    file, byte_stream, tmpdir = read_hdf5_h5py_fsspec_s3_with_cache(https_url=https_url, tmpdir=tmpdir)
     io = pynwb.NWBHDF5IO(file=file)
     nwbfile = io.read()
     return (nwbfile, io, file, byte_stream, tmpdir)
@@ -140,9 +144,12 @@ def read_hdf5_h5py_remfile_no_cache(https_url: str) -> Tuple[h5py.File, remfile.
     return (file, byte_stream)
 
 
-def read_hdf5_h5py_remfile_with_cache(https_url: str) -> Tuple[h5py.File, remfile.File, tempfile.TemporaryDirectory]:
+def read_hdf5_h5py_remfile_with_cache(
+    https_url: str,
+    tmpdir: Optional[tempfile.TemporaryDirectory] = None,
+) -> Tuple[h5py.File, remfile.File, tempfile.TemporaryDirectory]:
     """Load the raw HDF5 file from an S3 URL using remfile with a cache; does not formally read the NWB file."""
-    tmpdir = get_temporary_directory()
+    tmpdir = tmpdir or get_temporary_directory()
     disk_cache = remfile.DiskCache(tmpdir.name)
     byte_stream = remfile.File(url=https_url, disk_cache=disk_cache)
     file = h5py.File(name=byte_stream)
@@ -159,9 +166,10 @@ def read_hdf5_pynwb_remfile_no_cache(https_url: str) -> Tuple[pynwb.NWBFile, pyn
 
 def read_hdf5_pynwb_remfile_with_cache(
     https_url: str,
+    tmpdir: Optional[tempfile.TemporaryDirectory] = None,
 ) -> Tuple[pynwb.NWBFile, pynwb.NWBHDF5IO, h5py.File, remfile.File, tempfile.TemporaryDirectory]:
     """Read an HDF5 NWB file from an S3 URL using remfile with a cache."""
-    file, byte_stream, tmpdir = read_hdf5_h5py_remfile_with_cache(https_url=https_url)
+    file, byte_stream, tmpdir = read_hdf5_h5py_remfile_with_cache(https_url=https_url, tmpdir=tmpdir)
     io = pynwb.NWBHDF5IO(file=file)
     nwbfile = io.read()
     return (nwbfile, io, file, byte_stream, tmpdir)
