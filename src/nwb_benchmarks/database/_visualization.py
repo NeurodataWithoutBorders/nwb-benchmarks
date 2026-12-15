@@ -1624,79 +1624,24 @@ class BenchmarkVisualizer:
         kind: str = "box",
         suffix: str = "_pynwb",
     ):
-        """Plot read benchmark results, with preloaded (repeated) reads in separate figures."""
+        """Plot read benchmark results."""
         output_family = "PyNWB" if suffix == "_pynwb" else "backend"
         print(f"Plotting {output_family} read benchmarks for {benchmark_type}...")
 
         filtered_df = db.filter_tests(benchmark_type).collect()
         prefix = self._get_filename_prefix(network_tracking)
-        order = self.pynwb_read_order if order is None else order
+
+        # Create base plot kwargs
         caption_suffix = " using pynwb. " if suffix == "_pynwb" else ". "
-
-        not_preloaded_df = filtered_df.filter(~pl.col("is_preloaded"))
-        self._plot_read_distributions(
-            df=not_preloaded_df.to_pandas(),
-            order=order,
-            stem=f"{prefix}file_open",
-            suffix=suffix,
-            col_name=col_name,
-            network_tracking=network_tracking,
-            kind=kind,
-            caption=(
-                f"Benchmark execution times across different methods and modalities{caption_suffix}"
-                "Text annotations, if present, display mean ± standard deviation and sample size (n). "
-            ),
+        caption = (
+            f"Benchmark execution times across different methods and modalities{caption_suffix}"
+            "Text annotations, if present, display mean ± standard deviation and sample size (n). "
         )
-
-        # Preloaded benchmarks read the file once during setup and then time a second read of the same file.
-        # Naming them after the read they repeat lets them share the method order, colors, and labels.
-        preloaded_df = filtered_df.filter(pl.col("is_preloaded")).to_pandas()
-        preloaded_df[col_name] = preloaded_df[col_name].map(self._preload_pair_name)
-        preloaded_order = [method for method in order if method in set(preloaded_df[col_name])]
-        if preloaded_order:
-            self._plot_read_distributions(
-                df=preloaded_df,
-                order=preloaded_order,
-                stem=f"{prefix}file_open_preloaded",
-                suffix=suffix,
-                col_name=col_name,
-                network_tracking=network_tracking,
-                kind=kind,
-                caption=(
-                    f"Benchmark execution times for repeated reads of the same file{caption_suffix}"
-                    "Each benchmark reads the file once before the timed read. "
-                    "Text annotations, if present, display mean ± standard deviation and sample size (n). "
-                ),
-            )
-
-        # plot scatterplot of runtime vs network metrics
-        if network_tracking:
-            runtime_df = db.filter_tests("time_remote_file_reading").collect().to_pandas()
-            self._plot_file_open_network_runtime_scatter(
-                runtime_df=runtime_df,
-                network_df=filtered_df.to_pandas(),
-                col_name=col_name,
-                suffix=suffix,
-            )
-
-    def _plot_read_distributions(
-        self,
-        *,
-        df: pd.DataFrame,
-        order: List[str],
-        stem: str,
-        suffix: str,
-        col_name: str,
-        network_tracking: bool,
-        kind: str,
-        caption: str,
-    ) -> None:
-        """Write the summary table, box plot, and scatter plot for one set of file-read results."""
-        figure_filename = self.output_directory / self._filename_with_environment_postfix(stem, suffix)
+        figure_filename = self.output_directory / self._filename_with_environment_postfix(f"{prefix}file_open", suffix)
         base_kwargs = self._create_plot_kwargs(
-            df=df,
+            df=filtered_df.to_pandas(),
             group=col_name,
-            order=order,
+            order=self.pynwb_read_order if order is None else order,
             filename=figure_filename,
             kind=kind,
             caption=caption,
@@ -1728,10 +1673,21 @@ class BenchmarkVisualizer:
                 "catplot_kwargs": dict(),
                 "kind": "strip",
                 "add_annotations": False,
-                "filename": self.output_directory / self._filename_with_environment_postfix(f"{stem}_scatter", suffix),
+                "filename": self.output_directory
+                / self._filename_with_environment_postfix(f"{prefix}file_open_scatter", suffix),
             }
         )
         self.plot_benchmark_dist(**base_kwargs)
+
+        # plot scatterplot of runtime vs network metrics
+        if network_tracking:
+            runtime_df = db.filter_tests("time_remote_file_reading").collect().to_pandas()
+            self._plot_file_open_network_runtime_scatter(
+                runtime_df=runtime_df,
+                network_df=filtered_df.to_pandas(),
+                col_name=col_name,
+                suffix=suffix,
+            )
 
     def plot_slice_benchmarks(
         self,

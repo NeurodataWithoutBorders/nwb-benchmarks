@@ -127,6 +127,20 @@ EXCLUDED_SAMPLES = [
 ]
 
 
+# Before nwb-benchmarks 0.5.0 (nwb_benchmarks #234), these preloaded file reads gave the timed read a new, empty cache
+# instead of the one the setup read filled, so they measured a repeated read rather than a read from a preloaded cache.
+# Their samples from older environments are dropped so they are not mistaken for the preloaded condition.
+EMPTY_CACHE_PRELOADED_READS = [
+    f"{benchmark_type}.HDF5PyNWB{stack}PreloadedWithCacheFileReadBenchmark.{prefix}_read_hdf5_pynwb_{operation}_preloaded_with_cache"
+    for benchmark_type, prefix in [
+        ("time_remote_file_reading", "time"),
+        ("network_tracking_remote_file_reading", "track_network"),
+    ]
+    for stack, operation in [("FsspecHttps", "fsspec_https"), ("FsspecS3", "fsspec_s3"), ("Remfile", "remfile")]
+]
+PRELOADED_CACHE_FIX_VERSION = (0, 5, 0)
+
+
 class BenchmarkDatabase:
     """Handles database preprocessing and loading for NWB benchmarks."""
 
@@ -346,9 +360,30 @@ class BenchmarkDatabase:
         """
         if self._results_df is None:
             lazy_df = pl.scan_parquet(self.db_directory / "results.parquet")
+            lazy_df = lazy_df.filter(
+                ~(
+                    pl.col("benchmark_name").is_in(EMPTY_CACHE_PRELOADED_READS)
+                    & pl.col("environment_id").is_in(self._environments_before_preloaded_cache_fix())
+                )
+            )
             self._results_df = self._preprocess_results(lazy_df)
 
         return self._results_df
+
+    def _environments_before_preloaded_cache_fix(self) -> List[str]:
+        """Environment IDs whose nwb-benchmarks predates PRELOADED_CACHE_FIX_VERSION, or did not record its version."""
+        environments_file = self.db_directory / "environments.parquet"
+        if not environments_file.exists():
+            return []
+        environments = pl.read_parquet(environments_file)
+        if "nwb-benchmarks" not in environments.columns:
+            return environments["environment_id"].to_list()
+        older = []
+        for environment_id, version in environments.select("environment_id", "nwb-benchmarks").iter_rows():
+            release = re.match(r"^(\d+)\.(\d+)\.(\d+)", version or "")
+            if release is None or tuple(int(part) for part in release.groups()) < PRELOADED_CACHE_FIX_VERSION:
+                older.append(environment_id)
+        return older
 
     def get_environments(self) -> pl.LazyFrame:
         """
