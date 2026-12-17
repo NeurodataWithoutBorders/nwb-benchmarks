@@ -336,7 +336,7 @@ To generate all figures with default settings:
 
 This will:
 
-1. Automatically clone or use the cached `nwb-benchmarks-results <https://github.com/NeurodataWithoutBorders/nwb-benchmarks-results>`_ repository in the default path ``~/.cache/nwb-benchmarks/nwb-benchmarks-results``
+1. Automatically clone the `nwb-benchmarks-results <https://github.com/NeurodataWithoutBorders/nwb-benchmarks-results>`_ repository to the default path ``~/.cache/nwb-benchmarks/nwb-benchmarks-results``, or update the cached clone there to the latest results (pass ``--no-update`` to use it as it is)
 2. Process the benchmark results into a parquet file
 3. Generate all visualization figures in a ``./figures/`` directory in your current working directory
 
