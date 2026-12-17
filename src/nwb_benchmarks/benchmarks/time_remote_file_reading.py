@@ -185,9 +185,11 @@ class HDF5PyNWBFsspecHttpsPreloadedWithCacheFileReadBenchmark(BaseBenchmark):
 
     def setup(self, params: dict[str, str]):
         https_url = params["https_url"]
-        self.nwbfile, self.io, self.file, self.bytestream, self.tmpdir = read_hdf5_pynwb_fsspec_https_with_cache(
-            https_url=https_url
-        )
+        # The first read fills the cache; closing it leaves the timed read only the cache on disk to reuse.
+        nwbfile, io, file, bytestream, self.tmpdir = read_hdf5_pynwb_fsspec_https_with_cache(https_url=https_url)
+        io.close()
+        file.close()
+        bytestream.close()
 
     def teardown(self, params: dict[str, str]):
         if hasattr(self, "io"):
@@ -203,8 +205,8 @@ class HDF5PyNWBFsspecHttpsPreloadedWithCacheFileReadBenchmark(BaseBenchmark):
     def time_read_hdf5_pynwb_fsspec_https_preloaded_with_cache(self, params: dict[str, str]):
         """Read remote NWB file using pynwb and fsspec with HTTPS with preloaded cache."""
         https_url = params["https_url"]
-        self.nwbfile, self.io, self.file, self.bytestream, self.tmpdir = read_hdf5_pynwb_fsspec_https_with_cache(
-            https_url=https_url
+        self.nwbfile, self.io, self.file, self.bytestream, _ = read_hdf5_pynwb_fsspec_https_with_cache(
+            https_url=https_url, tmpdir=self.tmpdir
         )
 
 
@@ -242,9 +244,11 @@ class HDF5PyNWBFsspecS3PreloadedWithCacheFileReadBenchmark(BaseBenchmark):
 
     def setup(self, params: dict[str, str]):
         https_url = params["https_url"]
-        self.nwbfile, self.io, self.file, self.bytestream, self.tmpdir = read_hdf5_pynwb_fsspec_s3_with_cache(
-            https_url=https_url
-        )
+        # The first read fills the cache; closing it leaves the timed read only the cache on disk to reuse.
+        nwbfile, io, file, bytestream, self.tmpdir = read_hdf5_pynwb_fsspec_s3_with_cache(https_url=https_url)
+        io.close()
+        file.close()
+        bytestream.close()
 
     def teardown(self, params: dict[str, str]):
         if hasattr(self, "io"):
@@ -260,8 +264,8 @@ class HDF5PyNWBFsspecS3PreloadedWithCacheFileReadBenchmark(BaseBenchmark):
     def time_read_hdf5_pynwb_fsspec_s3_preloaded_with_cache(self, params: dict[str, str]):
         """Read remote NWB file using pynwb and fsspec with S3 with preloaded cache."""
         https_url = params["https_url"]
-        self.nwbfile, self.io, self.file, self.bytestream, self.tmpdir = read_hdf5_pynwb_fsspec_s3_with_cache(
-            https_url=https_url
+        self.nwbfile, self.io, self.file, self.bytestream, _ = read_hdf5_pynwb_fsspec_s3_with_cache(
+            https_url=https_url, tmpdir=self.tmpdir
         )
 
 
@@ -299,9 +303,11 @@ class HDF5PyNWBRemfilePreloadedWithCacheFileReadBenchmark(BaseBenchmark):
 
     def setup(self, params: dict[str, str]):
         https_url = params["https_url"]
-        self.nwbfile, self.io, self.file, self.bytestream, self.tmpdir = read_hdf5_pynwb_remfile_with_cache(
-            https_url=https_url
-        )
+        # The first read fills the cache; closing it leaves the timed read only the cache on disk to reuse.
+        nwbfile, io, file, bytestream, self.tmpdir = read_hdf5_pynwb_remfile_with_cache(https_url=https_url)
+        io.close()
+        file.close()
+        bytestream.close()
 
     def teardown(self, params: dict[str, str]):
         if hasattr(self, "io"):
@@ -317,8 +323,8 @@ class HDF5PyNWBRemfilePreloadedWithCacheFileReadBenchmark(BaseBenchmark):
     def time_read_hdf5_pynwb_remfile_preloaded_with_cache(self, params: dict[str, str]):
         """Read remote NWB file using pynwb and remfile with preloaded cache."""
         https_url = params["https_url"]
-        self.nwbfile, self.io, self.file, self.bytestream, self.tmpdir = read_hdf5_pynwb_remfile_with_cache(
-            https_url=https_url
+        self.nwbfile, self.io, self.file, self.bytestream, _ = read_hdf5_pynwb_remfile_with_cache(
+            https_url=https_url, tmpdir=self.tmpdir
         )
 
 
