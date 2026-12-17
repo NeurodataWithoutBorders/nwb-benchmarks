@@ -39,6 +39,27 @@ def clone_results_repo(repo_path: pathlib.Path) -> pathlib.Path:
         capture_output=True,
         shell=True,
     )
+    return repo_path
+
+
+def update_results_repo(repo_path: pathlib.Path) -> None:
+    """
+    Fast-forward a cached clone of the nwb-benchmarks-results repository to the latest results.
+
+    Results are sometimes removed or corrected upstream, so a stale clone would keep them in the figures.
+    If the update fails (for example offline, or after local edits), the clone is used as it is, with a warning.
+    """
+    result = subprocess.run(
+        args=["git", "pull", "--ff-only"],
+        cwd=repo_path,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        warnings.warn(
+            f"Could not update the results repository at {repo_path}, so its current contents are used. "
+            f"`git pull --ff-only` said: {result.stderr.strip()}"
+        )
 
 
 def generate_figures_command(args: argparse.Namespace) -> None:
@@ -66,6 +87,8 @@ def generate_figures_command(args: argparse.Namespace) -> None:
             results_dir = clone_results_repo(repo_path)
         else:
             results_dir = repo_path
+            if not args.no_update:
+                update_results_repo(repo_path)
 
     # Set default output directory if not specified
     output_dir = pathlib.Path(args.output_dir) if args.output_dir else pathlib.Path.cwd() / "figures"
@@ -222,7 +245,12 @@ def main() -> None:
         parser.add_argument(
             "--results-dir",
             type=str,
-            help="Path to benchmark results directory (default: ~/.cache/nwb-benchmarks/nwb-benchmarks-results or auto-clone from GitHub)",
+            help="Path to benchmark results directory (default: ~/.cache/nwb-benchmarks/nwb-benchmarks-results, cloned from GitHub or updated to its latest results)",
+        )
+        parser.add_argument(
+            "--no-update",
+            action="store_true",
+            help="Use the cached results repository as it is, without pulling the latest results first",
         )
         parser.add_argument(
             "--exclude-older",
