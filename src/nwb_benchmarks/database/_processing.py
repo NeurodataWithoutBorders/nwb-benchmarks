@@ -1,7 +1,7 @@
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import polars as pl
 
@@ -37,15 +37,6 @@ ENVIRONMENT_TIMEPOINTS = {
     "2025-06-30": "15d059d5b6b9047f9bbeb4ac77bb4461411904c7",
     "2025-09-01": "052cb4d925793bbbc270d9384a60bc24023025b7",  # note - this environment was created after 2025-09-01 but exact date unknown
     "2026-10-07": "42bfe7119727f6ab276361065e27b6e5fa5bbdc9",  # Python 3.13 environment, first run on 2026-10-07
-}
-
-# Environment IDs that describe the same installed packages as a canonical environment in ENVIRONMENT_TIMEPOINTS.
-# Results recorded under an alias ID are relabeled with the canonical ID during preprocessing.
-EQUIVALENT_ENVIRONMENT_IDS = {
-    # The environment file gained a `runtime` section in database version 5.0.0 (nwb_benchmarks #212), which changed
-    # the environment ID. Its conda package list is identical to 42bfe711, and the runtime versions match it.
-    # See https://github.com/NeurodataWithoutBorders/nwb-benchmarks-results/pull/14
-    "e833ef393e1bef9cf9915915b1604a87c7b004dc": "42bfe7119727f6ab276361065e27b6e5fa5bbdc9",
 }
 
 # Individual benchmark samples flagged for removal during review of the raw results.
@@ -127,6 +118,46 @@ EXCLUDED_SAMPLES = [
 ]
 
 
+def software_environment_ids(environments: pl.DataFrame) -> Dict[str, str]:
+    """Map each environment ID to the ID of the software environment it belongs to.
+
+    An environment file is named by a hash of its contents, so the same packages turn up under several IDs: re-hashed
+    when the file gained its `runtime` section (database version 5.0.0), or built for another platform with other
+    transitive versions. Environments with the same Python and the same release of every package in
+    PACKAGES_OF_INTEREST are one software environment, whatever their platform or other packages. Each goes by its
+    environment in ENVIRONMENT_TIMEPOINTS where it holds one, else by its first ID in sort order.
+    The dashboard (`src/lib/environments.ts` in nwb-benchmarks-dashboard) groups environments by the same rule.
+
+    Args:
+        environments: The environments table, as `repackage_as_parquet` writes it.
+    """
+
+    def release(column: str) -> pl.Expr:
+        # The leading release number, as `_preprocess_environments` reads it, less a trailing dot (2.7.1.dev3 is 2.7.1)
+        if column not in environments.columns:
+            return pl.lit(None, dtype=pl.String)
+        return pl.col(column).cast(pl.String).str.extract(r"^([\d.]+)", group_index=1).str.strip_chars_end(".")
+
+    python = pl.col("python") if "python" in environments.columns else pl.lit(None, dtype=pl.String)
+    keys = environments.select(
+        pl.col("environment_id"),
+        pl.when(python.is_not_null())
+        .then(python.cast(pl.String).str.extract(r"^([\d.]+)", group_index=1))
+        .otherwise(pl.col("preamble").str.extract(r"^([\d.]+)", group_index=1))
+        .alias("python"),
+        *[release(package).alias(package) for package in PACKAGES_OF_INTEREST],
+    )
+
+    timepoint_by_id = {environment_id: date for date, environment_id in ENVIRONMENT_TIMEPOINTS.items()}
+    mapping = {}
+    for _, group in keys.group_by(["python", *PACKAGES_OF_INTEREST]):
+        environment_ids = sorted(group["environment_id"].to_list())
+        dated = sorted((each for each in environment_ids if each in timepoint_by_id), key=timepoint_by_id.get)
+        software_environment_id = dated[0] if dated else environment_ids[0]
+        mapping.update({environment_id: software_environment_id for environment_id in environment_ids})
+    return mapping
+
+
 class BenchmarkDatabase:
     """Handles database preprocessing and loading for NWB benchmarks."""
 
@@ -163,6 +194,7 @@ class BenchmarkDatabase:
 
         self._results_df = None
         self._environments_df = None
+        self._software_environment_ids = None
 
     def create_database(self, minimum_results_version: str = "3.0.0", minimum_machines_version: str = "1.4.0") -> None:
         """Create new database file with latest results."""
@@ -228,7 +260,7 @@ class BenchmarkDatabase:
             # Filter for specific machine early to reduce data volume
             .filter(pl.col("machine_id") == self.machine_id if self.machine_id is not None else pl.lit(True))
             .filter(pl.col("machine_id").is_in(self.machine_ids) if self.machine_ids is not None else pl.lit(True))
-            .with_columns(pl.col("environment_id").replace(EQUIVALENT_ENVIRONMENT_IDS))
+            .with_columns(pl.col("environment_id").replace(self.get_software_environment_ids()))
             # Filter for timestamp early to reduce data volume
             .filter(
                 pl.col("timestamp") >= pl.lit(self.exclude_older).str.to_datetime()
@@ -336,6 +368,19 @@ class BenchmarkDatabase:
                 .alias("environment_timepoint")
             )
         )
+
+    def get_software_environment_ids(self) -> Dict[str, str]:
+        """The software environment each environment ID belongs to (`software_environment_ids`), with caching.
+
+        Empty where the database has no environments table, leaving every result under its own environment ID.
+        """
+        if self._software_environment_ids is None:
+            file_path = self.db_directory / "environments.parquet"
+            self._software_environment_ids = (
+                software_environment_ids(pl.read_parquet(file_path)) if file_path.exists() else {}
+            )
+
+        return self._software_environment_ids
 
     def get_results(self) -> pl.LazyFrame:
         """
