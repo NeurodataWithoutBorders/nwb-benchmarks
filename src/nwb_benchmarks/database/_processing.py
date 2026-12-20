@@ -121,37 +121,34 @@ EXCLUDED_SAMPLES = [
 def software_environment_ids(environments: pl.DataFrame) -> Dict[str, str]:
     """Map each environment ID to the ID of the software environment it belongs to.
 
-    An environment file is named by a hash of its contents, so the same packages turn up under several IDs: re-hashed
-    when the file gained its `runtime` section (database version 5.0.0), or built for another platform with other
-    transitive versions. Environments with the same Python and the same release of every package in
-    PACKAGES_OF_INTEREST are one software environment, whatever their platform or other packages. Each goes by its
-    environment in ENVIRONMENT_TIMEPOINTS where it holds one, else by its first ID in sort order.
-    The dashboard (`src/lib/environments.ts` in nwb-benchmarks-dashboard) groups environments by the same rule.
+    An environment file is named by a hash of its contents, so the same packages can turn up under several IDs, as
+    when the file gained its `runtime` section (database version 5.0.0). Only files whose conda package lists are
+    identical, every version and build alike, are one software environment: any other difference might change a
+    result. Each goes by its environment in ENVIRONMENT_TIMEPOINTS where it holds one, else by its first ID in sort
+    order. The dashboard (`src/lib/environments.ts` in nwb-benchmarks-dashboard) groups environments by the same rule.
 
     Args:
         environments: The environments table, as `repackage_as_parquet` writes it.
     """
-
-    def release(column: str) -> pl.Expr:
-        # The leading release number, as `_preprocess_environments` reads it, less a trailing dot (2.7.1.dev3 is 2.7.1)
-        if column not in environments.columns:
-            return pl.lit(None, dtype=pl.String)
-        return pl.col(column).cast(pl.String).str.extract(r"^([\d.]+)", group_index=1).str.strip_chars_end(".")
-
-    python = pl.col("python") if "python" in environments.columns else pl.lit(None, dtype=pl.String)
-    keys = environments.select(
-        pl.col("environment_id"),
-        pl.when(python.is_not_null())
-        .then(python.cast(pl.String).str.extract(r"^([\d.]+)", group_index=1))
-        .otherwise(pl.col("preamble").str.extract(r"^([\d.]+)", group_index=1))
-        .alias("python"),
-        *[release(package).alias(package) for package in PACKAGES_OF_INTEREST],
-    )
+    listings: Dict[tuple, List[str]] = {}
+    for row in environments.iter_rows(named=True):
+        environment_id = row.pop("environment_id")
+        # `Environment` writes each conda package as "version (build)"; what the `runtime` section adds, the
+        # interpreter's own distributions as bare versions and the `runtime_` versions, is left out.
+        listing = tuple(
+            sorted(
+                (name, value)
+                for name, value in row.items()
+                if name == "preamble"
+                or (isinstance(value, str) and value.endswith(")") and not name.startswith("runtime_"))
+            )
+        )
+        listings.setdefault(listing, []).append(environment_id)
 
     timepoint_by_id = {environment_id: date for date, environment_id in ENVIRONMENT_TIMEPOINTS.items()}
     mapping = {}
-    for _, group in keys.group_by(["python", *PACKAGES_OF_INTEREST]):
-        environment_ids = sorted(group["environment_id"].to_list())
+    for environment_ids in listings.values():
+        environment_ids.sort()
         dated = sorted((each for each in environment_ids if each in timepoint_by_id), key=timepoint_by_id.get)
         software_environment_id = dated[0] if dated else environment_ids[0]
         mapping.update({environment_id: software_environment_id for environment_id in environment_ids})
