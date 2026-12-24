@@ -4,7 +4,7 @@ import warnings
 import zlib
 from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -219,14 +219,6 @@ class BenchmarkVisualizer:
         if non_null.empty:
             return np.nan
         return non_null.median()
-
-    @staticmethod
-    def _safe_min_max(series: pd.Series) -> Tuple[float, float]:
-        """Return the minimum and maximum of non-null values, or NaN for both for empty/all-null series."""
-        non_null = series.dropna()
-        if non_null.empty:
-            return np.nan, np.nan
-        return non_null.min(), non_null.max()
 
     @staticmethod
     def _pooled_slice_numbers(group_df: pd.DataFrame) -> str:
@@ -659,9 +651,11 @@ class BenchmarkVisualizer:
 
         Each row pools every paired condition of its group: one pair of per-condition medians for each software
         environment, slice number and, when `grouping_cols` leaves it out, modality. `paired_conditions_n` counts
-        those pairs. It is not a number of independent samples: `environment_dates`, `modalities` and `slice_numbers`
-        list what was pooled. The effect of a cache on slicing depends on the slice size, so the minimum and maximum
-        of the pooled ratios are reported next to their median.
+        those pairs. It is not a number of independent samples: `environment_dates`, `slice_numbers` and, when
+        modality is pooled, `modalities` list what was pooled. The effect of a cache on slicing depends on the slice
+        size, so the minimum and maximum of the pooled ratios are reported next to their median. A pair whose ratio is
+        undefined, because its denominator is zero or one of its two values is missing, is left out of all three, so
+        for a network metric they can cover fewer pairs and slices than `paired_conditions_n` and `slice_numbers` list.
         """
         rows = []
         for group_values, group_df in cache_pairs.groupby(grouping_cols, dropna=False):
@@ -683,9 +677,8 @@ class BenchmarkVisualizer:
                 row[f"{value_col}_no_cache_median"] = self._safe_median(group_df[no_cache_col])
                 row[f"{value_col}_with_cache_median"] = self._safe_median(group_df[with_cache_col])
                 row[f"{value_col}_ratio_with_over_no_cache_median"] = self._safe_median(group_df[ratio_col])
-                ratio_min, ratio_max = self._safe_min_max(group_df[ratio_col])
-                row[f"{value_col}_ratio_with_over_no_cache_min"] = ratio_min
-                row[f"{value_col}_ratio_with_over_no_cache_max"] = ratio_max
+                row[f"{value_col}_ratio_with_over_no_cache_min"] = group_df[ratio_col].min()
+                row[f"{value_col}_ratio_with_over_no_cache_max"] = group_df[ratio_col].max()
                 row[f"{value_col}_percent_change_with_vs_no_cache_median"] = self._safe_median(group_df[pct_col])
             rows.append(row)
         return pd.DataFrame(rows).sort_values(grouping_cols)
@@ -784,7 +777,9 @@ class BenchmarkVisualizer:
         environment and slice number. `paired_conditions_n` counts those pairs. It is not a number of independent
         samples: `environment_dates` and `slice_numbers` list what was pooled. A preloaded slicing benchmark reads
         the same slice in its setup, so the effect depends on the slice size, and the minimum and maximum of the
-        pooled ratios are reported next to their median.
+        pooled ratios are reported next to their median. A pair whose ratio is undefined, because its denominator is
+        zero or one of its two values is missing, is left out of all three, so for a network metric they can cover
+        fewer pairs and slices than `paired_conditions_n` and `slice_numbers` list.
         """
         if preload_pairs.empty:
             return pd.DataFrame()
@@ -805,9 +800,8 @@ class BenchmarkVisualizer:
                 row[f"{value_col}_not_preloaded_median"] = self._safe_median(group_df[not_preloaded_col])
                 row[f"{value_col}_preloaded_median"] = self._safe_median(group_df[preloaded_col])
                 row[f"{value_col}_ratio_preloaded_over_not_preloaded_median"] = self._safe_median(group_df[ratio_col])
-                ratio_min, ratio_max = self._safe_min_max(group_df[ratio_col])
-                row[f"{value_col}_ratio_preloaded_over_not_preloaded_min"] = ratio_min
-                row[f"{value_col}_ratio_preloaded_over_not_preloaded_max"] = ratio_max
+                row[f"{value_col}_ratio_preloaded_over_not_preloaded_min"] = group_df[ratio_col].min()
+                row[f"{value_col}_ratio_preloaded_over_not_preloaded_max"] = group_df[ratio_col].max()
                 row[f"{value_col}_percent_change_preloaded_vs_not_preloaded_median"] = self._safe_median(
                     group_df[pct_col]
                 )
