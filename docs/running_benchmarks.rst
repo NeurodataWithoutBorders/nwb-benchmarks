@@ -350,3 +350,28 @@ You can specify additional options such as a custom benchmarks results directory
 
 Note that older results are excluded by default to focus on performance data after some updates to the benchmarks test suite.
 You can override this behavior using the following flag with a custom date: ``--exclude-older YYYY-MM-DD``.
+
+Summary Tables
+~~~~~~~~~~~~~~
+
+To also write the numbers behind the figures as CSV tables, pass a directory for them:
+
+.. code-block::
+
+    nwb_benchmarks generate_figures --summary-tables-dir /path/to/tables
+
+The tables for all configured environments together are written to its ``environments_all`` subdirectory. Three of
+them summarize the effect of a cache and of preloading: ``cache_effect_summary.csv``,
+``cache_effect_method_summary.csv`` and ``preload_effect_summary.csv``. Read their columns as follows:
+
+* Each row pools several *paired conditions*. A paired condition is one pair of medians, for example the median
+  runtime with a cache and the median runtime without one, for one software environment, one modality and one slice
+  number. ``cache_effect_paired_conditions.csv`` and ``preload_effect_paired_conditions.csv`` list them, one per row.
+* ``paired_conditions_n`` is the number of paired conditions pooled in the row: one for each software environment
+  and slice number, and also for each modality in ``cache_effect_method_summary.csv``. It is not a number of
+  independent samples. The columns ``environment_dates``, ``slice_numbers`` and ``modalities`` list what was pooled.
+  ``slice_numbers`` is empty for file reads, which have no slices.
+* Columns ending in ``_median`` are medians over the pooled paired conditions. For each ratio, the columns ending in
+  ``_min`` and ``_max`` give the smallest and the largest ratio among them. The effect of a cache or of preloading on
+  slicing depends on the slice size, so look at that range before quoting the median, and use the paired-conditions
+  tables for the value of each slice.
