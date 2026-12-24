@@ -220,6 +220,12 @@ class BenchmarkVisualizer:
             return np.nan
         return non_null.median()
 
+    @staticmethod
+    def _pooled_slice_numbers(group_df: pd.DataFrame) -> str:
+        """List the slice numbers pooled in a group of paired conditions; empty for benchmarks without slices."""
+        slice_numbers = pd.to_numeric(group_df["slice_number"], errors="coerce").dropna().unique()
+        return ", ".join(f"{slice_number:g}" for slice_number in sorted(slice_numbers))
+
     def _add_mean_std_annotations(self, value: str, group: str, order: List[str], **kwargs):
         """Add mean ± std annotations to plot."""
         data = kwargs.get("data")
@@ -640,7 +646,17 @@ class BenchmarkVisualizer:
     def _summarize_cache_effect_pairs_for_groups(
         self, cache_pairs: pd.DataFrame, metrics: List[str], grouping_cols: List[str]
     ) -> pd.DataFrame:
-        """Summarize paired with-cache vs no-cache effects for a requested grouping."""
+        """
+        Summarize paired with-cache vs no-cache effects for a requested grouping.
+
+        Each row pools every paired condition of its group: one pair of per-condition medians for each software
+        environment, slice number and, when `grouping_cols` leaves it out, modality. `paired_conditions_n` counts
+        those pairs. It is not a number of independent samples: `environment_dates`, `slice_numbers` and, when
+        modality is pooled, `modalities` list what was pooled. The effect of a cache on slicing depends on the slice
+        size, so the minimum and maximum of the pooled ratios are reported next to their median. A pair whose ratio is
+        undefined, because its denominator is zero or one of its two values is missing, is left out of all three, so
+        for a network metric they can cover fewer pairs and slices than `paired_conditions_n` and `slice_numbers` list.
+        """
         rows = []
         for group_values, group_df in cache_pairs.groupby(grouping_cols, dropna=False):
             if not isinstance(group_values, tuple):
@@ -650,6 +666,7 @@ class BenchmarkVisualizer:
             row["environment_dates"] = ", ".join(map(str, sorted(group_df["environment_date"].dropna().unique())))
             if "modality" not in grouping_cols:
                 row["modalities"] = ", ".join(map(str, sorted(group_df["modality"].dropna().unique())))
+            row["slice_numbers"] = self._pooled_slice_numbers(group_df)
             for value_col in ["ordinary_runtime_median", *metrics]:
                 no_cache_col = f"{value_col}_no_cache"
                 with_cache_col = f"{value_col}_with_cache"
@@ -660,6 +677,8 @@ class BenchmarkVisualizer:
                 row[f"{value_col}_no_cache_median"] = self._safe_median(group_df[no_cache_col])
                 row[f"{value_col}_with_cache_median"] = self._safe_median(group_df[with_cache_col])
                 row[f"{value_col}_ratio_with_over_no_cache_median"] = self._safe_median(group_df[ratio_col])
+                row[f"{value_col}_ratio_with_over_no_cache_min"] = group_df[ratio_col].min()
+                row[f"{value_col}_ratio_with_over_no_cache_max"] = group_df[ratio_col].max()
                 row[f"{value_col}_percent_change_with_vs_no_cache_median"] = self._safe_median(group_df[pct_col])
             rows.append(row)
         return pd.DataFrame(rows).sort_values(grouping_cols)
@@ -751,7 +770,17 @@ class BenchmarkVisualizer:
         return paired.sort_values(id_cols)
 
     def _summarize_preload_effect_pairs(self, preload_pairs: pd.DataFrame, metrics: List[str]) -> pd.DataFrame:
-        """Summarize matched preloaded vs non-preloaded effects by method and modality."""
+        """
+        Summarize matched preloaded vs non-preloaded effects by method and modality.
+
+        Each row pools every paired condition of its group: one pair of per-condition medians for each software
+        environment and slice number. `paired_conditions_n` counts those pairs. It is not a number of independent
+        samples: `environment_dates` and `slice_numbers` list what was pooled. A preloaded slicing benchmark reads
+        the same slice in its setup, so the effect depends on the slice size, and the minimum and maximum of the
+        pooled ratios are reported next to their median. A pair whose ratio is undefined, because its denominator is
+        zero or one of its two values is missing, is left out of all three, so for a network metric they can cover
+        fewer pairs and slices than `paired_conditions_n` and `slice_numbers` list.
+        """
         if preload_pairs.empty:
             return pd.DataFrame()
         grouping_cols = ["benchmark_family", "benchmark_name_clean", "cache_stack", "cache_state", "modality"]
@@ -760,6 +789,7 @@ class BenchmarkVisualizer:
             row = dict(zip(grouping_cols, group_values))
             row["paired_conditions_n"] = len(group_df)
             row["environment_dates"] = ", ".join(map(str, sorted(group_df["environment_date"].dropna().unique())))
+            row["slice_numbers"] = self._pooled_slice_numbers(group_df)
             for value_col in ["ordinary_runtime_median", *metrics]:
                 not_preloaded_col = f"{value_col}_not_preloaded"
                 preloaded_col = f"{value_col}_preloaded"
@@ -770,6 +800,8 @@ class BenchmarkVisualizer:
                 row[f"{value_col}_not_preloaded_median"] = self._safe_median(group_df[not_preloaded_col])
                 row[f"{value_col}_preloaded_median"] = self._safe_median(group_df[preloaded_col])
                 row[f"{value_col}_ratio_preloaded_over_not_preloaded_median"] = self._safe_median(group_df[ratio_col])
+                row[f"{value_col}_ratio_preloaded_over_not_preloaded_min"] = group_df[ratio_col].min()
+                row[f"{value_col}_ratio_preloaded_over_not_preloaded_max"] = group_df[ratio_col].max()
                 row[f"{value_col}_percent_change_preloaded_vs_not_preloaded_median"] = self._safe_median(
                     group_df[pct_col]
                 )
