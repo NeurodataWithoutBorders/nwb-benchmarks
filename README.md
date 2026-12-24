@@ -15,7 +15,7 @@ Documentation: https://nwb-benchmarks.readthedocs.io/en/latest/
 
 
 
-## Quick start
+## Quick Start
 
 Clone the repository and create the conda environment, which installs the package in editable mode:
 
@@ -32,6 +32,8 @@ Run the benchmarks from the root of the clone, with all changes committed:
 nwb_benchmarks run
 ```
 
+The commands and their main flags:
+
 | Command | What it does |
 | --- | --- |
 | `nwb_benchmarks run` | Runs the whole suite, which takes a long time. |
@@ -47,8 +49,10 @@ Some benchmark families need more setup or are off by default:
 - Network tracking benchmarks need [`tshark`](https://tshark.dev/setup/install), the
   `NWB_BENCHMARKS_NETWORK_INTERFACE` variable and, on macOS and Linux, `sudo -E nwb_benchmarks run`. They are skipped
   if `tshark` is not found.
-- Benchmarks that download the whole HDF5 and Zarr test files run only if `RUN_DOWNLOAD_BENCHMARKS` is set.
-- Incremental slicing benchmarks run only if `RUN_INCREMENTAL_SLICING_BENCHMARKS` is set.
+- Benchmarks that download the whole HDF5 and Zarr test files run only if `RUN_DOWNLOAD_BENCHMARKS` is set to a
+  non-empty value.
+- Incremental slicing benchmarks run only if `RUN_INCREMENTAL_SLICING_BENCHMARKS` turns them on, for example with
+  `true`.
 
 `generate_figures` needs extra packages. Install them from the root of the clone with
 `pip install --group database --group figures` (pip 25.1 or newer).
@@ -66,7 +70,7 @@ the descriptions of the hardware and of the installed packages in `machines/` an
 Results from all contributors are collected in the
 [nwb-benchmarks-results](https://github.com/NeurodataWithoutBorders/nwb-benchmarks-results) repository.
 `nwb_benchmarks generate_figures` clones that repository, or updates its cached clone, and generates the figures from
-it.
+it. At present the figures use only the results of the project's reference machine.
 
 There are two ways to contribute results:
 
@@ -81,7 +85,7 @@ has the steps for both.
 
 
 
-## Test data
+## Test Data
 
 The test files are in three dandisets, one per format.
 
