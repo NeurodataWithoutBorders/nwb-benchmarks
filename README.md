@@ -70,7 +70,7 @@ the descriptions of the hardware and of the installed packages in `machines/` an
 Results from all contributors are collected in the
 [nwb-benchmarks-results](https://github.com/NeurodataWithoutBorders/nwb-benchmarks-results) repository.
 `nwb_benchmarks generate_figures` clones that repository, or updates its cached clone, and generates the figures from
-it. At present the figures use only the results of the project's reference machine.
+it. At present the figures use only the results recorded under a fixed list of machine IDs.
 
 There are two ways to contribute results:
 
