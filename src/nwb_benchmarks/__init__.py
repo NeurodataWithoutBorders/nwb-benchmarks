@@ -5,6 +5,10 @@ import shutil
 import warnings
 
 from .command_line_interface import main
+from .setup import load_dotenv_file
+
+# Must run before any of the variables is read, here or in the benchmark modules
+load_dotenv_file()
 
 # Determine the path for running tshark
 TSHARK_PATH = os.environ.get("TSHARK_PATH", None)

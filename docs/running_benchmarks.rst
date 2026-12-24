@@ -58,6 +58,21 @@ Environment Variables
 The benchmark suite uses a few optional environment variables to configure network tracking and to opt in to
 long-running benchmark families that are disabled by default.
 
+Setting the variables in a ``.env`` file
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Instead of setting the variables in every new shell, you can set them once in a ``.env`` file. Copy the example file at
+the root of your clone, then uncomment the lines you need in the copy:
+
+.. code-block::
+
+    cp .env.example .env
+
+- A variable that is already set in the shell wins over the file, even if it is set to an empty value.
+- An empty value in the file, such as ``TSHARK_PATH=``, counts as not set.
+- Write Windows paths in single quotes, because ``\t`` in double quotes is read as a tab.
+- Git ignores the file, so your settings are not committed.
+
 ``NWB_BENCHMARKS_NETWORK_INTERFACE``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

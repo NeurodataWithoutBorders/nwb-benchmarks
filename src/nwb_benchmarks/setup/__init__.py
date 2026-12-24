@@ -8,6 +8,7 @@ from ._config import (
     get_persistent_download_directory,
     get_temporary_directory,
     get_temporary_file,
+    load_dotenv_file,
     read_config,
     set_cache_directory,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "generate_machine_file",
     "generate_human_readable_machine_name",
     "generate_machine_name",
+    "load_dotenv_file",
     "read_config",
     "reduce_results",
     "select_random_benchmark",
