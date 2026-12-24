@@ -255,6 +255,28 @@ iterate on the code and see the results of your changes without having to wait f
 
 Setting this flag will also skip the reminder about contributing results, since debug runs are not meant to be shared.
 
+Local Files and Cache
+---------------------
+
+To delete the local result, machine, environment and log files and the cache, use the command...
+
+.. code-block::
+
+    nwb_benchmarks clean
+
+Test files that the benchmarks downloaded are kept. They are in the ``downloads`` folder of the cache directory.
+
+The cache directory is ``~/.cache/nwb_benchmarks`` by default. To use another one...
+
+.. code-block::
+
+    nwb_benchmarks config_set_cache /path/to/cache
+
+.. warning::
+
+    Give the absolute path of an existing directory that holds nothing else. ``nwb_benchmarks run`` and
+    ``nwb_benchmarks clean`` delete everything in the cache directory except its ``downloads`` folder.
+
 Contributing Results
 --------------------
 
@@ -327,6 +349,12 @@ Generating Figures from Results
 
 Once benchmark results have been collected (either from your own runs or from the central results repository), you can generate
 figures to visualize the performance data.
+
+The figures need extra packages. Install them from the root of the clone (with pip 25.1 or newer):
+
+.. code-block::
+
+    pip install --group database --group figures scipy
 
 To generate all figures with default settings:
 

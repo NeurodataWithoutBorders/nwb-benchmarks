@@ -26,7 +26,14 @@ conda env create --file environments/nwb_benchmarks.yaml --no-default-packages
 conda activate nwb_benchmarks
 ```
 
-Run the benchmarks from the root of the clone, with all changes committed:
+Run the benchmarks from the root of the clone, with all changes committed. Start with a single benchmark to check that
+the installation works:
+
+```
+nwb_benchmarks run --bench time_remote_file_reading.HDF5H5pyFileReadBenchmark.time_read_hdf5_h5py_remfile_no_cache
+```
+
+Then run the full suite, which is best left running overnight:
 
 ```
 nwb_benchmarks run
@@ -42,7 +49,7 @@ The commands and their main flags:
 | `nwb_benchmarks run --debug` | Shows the verbose ASV output with full tracebacks and saves it to a log file. |
 | `nwb_benchmarks generate_figures` | Generates figures from the collected results into `./figures`. |
 | `nwb_benchmarks clean` | Deletes the local result, machine, environment and log files and the cache. Downloaded test files are kept. |
-| `nwb_benchmarks config_set_cache <directory>` | Sets the directory for cached and downloaded files. |
+| `nwb_benchmarks config_set_cache <directory>` | Sets the directory for cached and downloaded files. Give the absolute path of an existing directory that holds nothing else: `run` and `clean` delete everything in it except its `downloads` folder. |
 
 Some benchmark families need more setup or are off by default:
 
@@ -50,12 +57,12 @@ Some benchmark families need more setup or are off by default:
   `NWB_BENCHMARKS_NETWORK_INTERFACE` variable and, on macOS and Linux, `sudo -E nwb_benchmarks run`. They are skipped
   if `tshark` is not found.
 - Benchmarks that download the whole HDF5 and Zarr test files run only if `RUN_DOWNLOAD_BENCHMARKS` is set to a
-  non-empty value.
+  non-empty value. The benchmarks that read local copies use those downloaded files and are skipped until they exist.
 - Incremental slicing benchmarks run only if `RUN_INCREMENTAL_SLICING_BENCHMARKS` turns them on, for example with
   `true`.
 
 `generate_figures` needs extra packages. Install them from the root of the clone with
-`pip install --group database --group figures` (pip 25.1 or newer).
+`pip install --group database --group figures scipy` (pip 25.1 or newer).
 
 See [Setup](https://nwb-benchmarks.readthedocs.io/en/latest/setup.html) and
 [Running the Benchmarks](https://nwb-benchmarks.readthedocs.io/en/latest/running_benchmarks.html) for the details.
@@ -70,7 +77,8 @@ the descriptions of the hardware and of the installed packages in `machines/` an
 Results from all contributors are collected in the
 [nwb-benchmarks-results](https://github.com/NeurodataWithoutBorders/nwb-benchmarks-results) repository.
 `nwb_benchmarks generate_figures` clones that repository, or updates its cached clone, and generates the figures from
-it. At present the figures use only the results recorded under a fixed list of machine IDs.
+it. At present the figures use only the results recorded under a fixed list of machine IDs, so results from any other
+machine, your own included, do not appear in them.
 
 There are two ways to contribute results:
 
@@ -81,7 +89,7 @@ There are two ways to contribute results:
   request.
 
 [Contributing Results](https://nwb-benchmarks.readthedocs.io/en/latest/running_benchmarks.html#contributing-results)
-has the steps for both.
+has the steps for a one-off run, and points to the README of the runners repository for registering a runner.
 
 
 
@@ -112,6 +120,9 @@ pytest tests
 
 
 ## Building the Documentation
+
+The documentation is built with Python 3.11, as on Read the Docs. Use an environment separate from the benchmark one,
+because the pinned Sphinx version does not run on Python 3.13.
 
 To build the documentation locally, first install the additional packages required by executing the command...
 
