@@ -20,4 +20,5 @@ dependencies:
       - pynwb>=2.8.2
       - hdmf>=3.14.5
       - hdmf-zarr==0.13.0
+      - python-dotenv
       - -e ..

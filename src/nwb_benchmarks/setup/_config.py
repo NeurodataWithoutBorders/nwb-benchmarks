@@ -1,7 +1,10 @@
 import json
+import os
 import pathlib
 import shutil
 import tempfile
+
+import dotenv
 
 
 def get_benchmarks_home_directory() -> pathlib.Path:
@@ -140,3 +143,21 @@ def get_persistent_download_directory() -> pathlib.Path:
     download_directory = cache_directory / "downloads"
     download_directory.mkdir(exist_ok=True)
     return download_directory
+
+
+def load_dotenv_file(file_path: pathlib.Path = pathlib.Path(__file__).parents[3] / ".env") -> None:
+    """
+    Set the environment variables listed in a `.env` file.
+
+    A variable that is already set keeps its value, even if that value is empty.
+    An empty value in the file counts as not set, and a missing file changes nothing.
+
+    Parameters
+    ----------
+    file_path : pathlib.Path
+        The path to the file.
+        The default is `.env` at the root of the clone, because ASV can start its processes in another directory.
+    """
+    for name, value in dotenv.dotenv_values(dotenv_path=file_path).items():
+        if value:
+            os.environ.setdefault(name, value)

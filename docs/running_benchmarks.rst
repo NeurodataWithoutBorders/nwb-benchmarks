@@ -41,6 +41,8 @@ On Windows, you can use:
 On Windows, or if ``tshark`` is not installed on the path, you may also need to set the ``TSHARK_PATH`` environment
 variable to the absolute path to the ``tshark`` executable (e.g., ``tshark.exe``) on your system.
 
+To keep these settings for every new shell, put them in a ``.env`` file as described under `Environment Variables`_.
+
 Then, simply call...
 
 .. code-block::
@@ -57,6 +59,24 @@ Environment Variables
 
 The benchmark suite uses a few optional environment variables to configure network tracking and to opt in to
 long-running benchmark families that are disabled by default.
+
+Setting the variables in a ``.env`` file
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Instead of setting the variables in every new shell, you can set them once in a ``.env`` file. Copy the example file at
+the root of your clone, then uncomment the lines you need in the copy:
+
+.. code-block::
+
+    cp .env.example .env
+
+- A variable that is already set in the shell wins over the file, even if it is set to an empty value. For example,
+  ``export RUN_DOWNLOAD_BENCHMARKS=`` turns the download benchmarks off in that shell. On Windows, comment out the line
+  in the file instead, because most Windows shells remove a variable that is set to an empty value.
+- An empty value in the file, such as ``TSHARK_PATH=``, counts as not set.
+- Write Windows paths in single quotes, because ``\t`` in double quotes is read as a tab.
+- Every variable in the file is loaded, not only the ones described below.
+- Git ignores the file, so your settings are not committed.
 
 ``NWB_BENCHMARKS_NETWORK_INTERFACE``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
