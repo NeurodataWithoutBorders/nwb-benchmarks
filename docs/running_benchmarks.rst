@@ -334,11 +334,11 @@ For one-off runs, open a pull request against the central repository:
 
 Then, open a PR to merge the results to the ``main`` branch of the central repo.
 
-To check the new files first, run the ``validate`` command on them, for example...
+Before you commit, you can check the new files with the ``validate`` command, for example...
 
 .. code-block::
 
-    nwb_benchmarks validate results/<new file>.json
+    nwb_benchmarks validate results/<new file>.json machines/<new file>.json environments/<new file>.json
 
 It loads each file as the analysis does, and checks that the machine and environment files it refers to exist. It needs
 the packages that :ref:`generating figures <generating-figures>` needs.
