@@ -109,6 +109,27 @@ def generate_figures_command(args: argparse.Namespace) -> None:
     visualizer.plot_all(db)
 
 
+def validate_command(args: argparse.Namespace) -> None:
+    """
+    Check records before they are added to the results repository. Exits with code 1 if any of them is broken.
+
+    Args:
+        args: Parsed command-line arguments from argparse
+    """
+    from nwb_benchmarks.database import validate_record
+
+    any_failed = False
+    for file_path in args.files:
+        try:
+            validate_record(file_path=file_path.resolve())
+            print(f"ok: {file_path}")
+        except Exception as error:
+            any_failed = True
+            print(f"FAILED: {file_path}: {type(error).__name__}: {error}")
+    if any_failed:
+        sys.exit(1)
+
+
 def main() -> None:
     """Simple wrapper around `asv run` for convenience."""
     # TODO: swap to click
@@ -265,6 +286,18 @@ def main() -> None:
 
         args = parser.parse_args(sys.argv[2:])
         generate_figures_command(args)
+    elif command == "validate":
+        parser = argparse.ArgumentParser(
+            prog="nwb_benchmarks validate",
+            description="Check results, machine and environment files before adding them to the results repository",
+        )
+        parser.add_argument(
+            "files",
+            nargs="+",
+            type=pathlib.Path,
+            help="JSON files in the results, machines or environments folder of the results repository",
+        )
+        validate_command(parser.parse_args(sys.argv[2:]))
     else:
         print(f"{command} is an invalid command.")
         print("\nAvailable commands:")
@@ -272,6 +305,7 @@ def main() -> None:
         print("  clean              - Clean results and cache")
         print("  config_set_cache   - Set cache directory")
         print("  generate_figures   - Generate manuscript figures")
+        print("  validate           - Check records before adding them to the results repository")
 
 
 if __name__ == "__main__":

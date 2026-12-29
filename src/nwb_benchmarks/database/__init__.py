@@ -6,6 +6,7 @@ from ._parquet import (
     repackage_as_parquet,
 )
 from ._processing import BenchmarkDatabase
+from ._validate import validate_record
 from ._visualization import BenchmarkVisualizer
 
 __all__ = [
@@ -17,4 +18,5 @@ __all__ = [
     "BenchmarkVisualizer",
     "concat_dataclasses_to_parquet",
     "repackage_as_parquet",
+    "validate_record",
 ]
