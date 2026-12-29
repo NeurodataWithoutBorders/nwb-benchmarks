@@ -334,6 +334,15 @@ For one-off runs, open a pull request against the central repository:
 
 Then, open a PR to merge the results to the ``main`` branch of the central repo.
 
+To check the new files first, run the ``validate`` command on them, for example...
+
+.. code-block::
+
+    nwb_benchmarks validate results/<new file>.json
+
+It loads each file as the analysis does, and checks that the machine and environment files it refers to exist. It needs
+the packages that :ref:`generating figures <generating-figures>` needs.
+
 .. note::
 
     When running tests with ``sudo`` the new results may be owned by ``root``. To avoid having to run pre-commit hooks
@@ -343,6 +352,8 @@ Then, open a PR to merge the results to the ``main`` branch of the central repo.
 
     Each result file should be single to double-digit KB in size; if we ever reach the point where this is prohibitive to store on GitHub itself, then we will investigate other upload strategies and purge the folder from the repository history.
 
+
+.. _generating-figures:
 
 Generating Figures from Results
 --------------------------------
